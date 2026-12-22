@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="VueJS Store — Chaussettes dépareillées originales en coton, laine et polyester."
+    />
+    <title>VueJS Store — Chaussettes dépareillées</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Import Bootstrap (CSS + animations Collapse) : chargé AVANT style.css -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+
+    <!-- Import Swiper (carrousel) : chargé AVANT style.css -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css"
+    />
+
+    <!-- Import Styles (en dernier : notre design garde la priorité) -->
+    <link rel="stylesheet" href="assets/style.css" />
+
+    <!-- Import Vue.js -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <!--
+        MODÈLE VUE.JS UTILISÉ DANS CE FICHIER
+        - {{ ... }}          : affiche la valeur d'une donnée
+        - v-if / v-else-if   : affiche un bloc seulement si la condition est vraie
+        - v-for              : répète un élément pour chaque valeur d'une liste
+        - v-model            : relie un champ de formulaire à une donnée
+        - :attribut="..."    : lie un attribut HTML à une donnée
+        - @click / @submit   : exécute une méthode au clic ou à l'envoi
+        - :class="{ ... }"   : ajoute une classe CSS selon une condition
+      -->
+
+      <!-- ============ NAVBAR ============ -->
+      <header class="navbar">
+        <div class="navbar__inner">
+          <a
+            class="brand"
+            href="#"
+            @click.prevent="goTo('boutique')"
+            aria-label="VueJS Store, accueil"
+          >
+            <span class="brand__mark">V</span>
+            <span class="brand__name">VueJS<span class="brand__accent">Store</span></span>
+          </a>
+
+          <nav class="nav-links" aria-label="Navigation principale">
+            <a
+              href="#"
+              class="nav-links__item"
+              :class="{ 'is-active': currentPage === 'boutique' }"
+              @click.prevent="goTo('boutique')"
+            >Boutique</a>
+            <a
+              href="#"
+              class="nav-links__item"
+              :class="{ 'is-active': currentPage === 'nouveautes' }"
+              @click.prevent="goTo('nouveautes')"
+            >Nouveautés</a>
+            <a
+              href="#"
+              class="nav-links__item"
+              :class="{ 'is-active': currentPage === 'apropos' }"
+              @click.prevent="goTo('apropos')"
+            >À propos</a>
+            <a
+              href="#"
+              class="nav-links__item"
+              :class="{ 'is-active': currentPage === 'contact' }"
+              @click.prevent="goTo('contact')"
+            >Contact</a>
+          </nav>
+
+          <button
+            class="cart"
+            type="button"
+            aria-label="Voir le panier"
+            @click="goTo('panier')"
+          >
+            <svg class="cart__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M3 4h2l2.4 12.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6L21 8H6"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <circle cx="10" cy="20.5" r="1.4" fill="currentColor" />
+              <circle cx="17.5" cy="20.5" r="1.4" fill="currentColor" />
+            </svg>
+            <span class="cart__label">Panier</span>
+            <span class="cart__badge">{{ cartCount }}</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ============================================================
+           VUE : BOUTIQUE (fiche produit)
+           ============================================================ -->
+      <main class="product-display" v-if="currentPage === 'boutique'">
+        <nav class="breadcrumb" aria-label="Fil d'Ariane">
+          <span>Accueil</span>
+          <span class="breadcrumb__sep">/</span>
+          <span>Boutique</span>
+          <span class="breadcrumb__sep">/</span>
+          <span class="breadcrumb__current">{{ product }}</span>
+        </nav>
+
+        <div class="product-container">
+          <!-- Image -->
+          <div class="product-image">
+            <span class="badge badge--sale" v-if="onSale">Promo</span>
+            <img :class="{ imageStyle: !inStock }" :src="image" :alt="title" />
+          </div>
+
+          <!-- Infos -->
+          <div class="product-info">
+            <p class="product-eyebrow">{{ brand }}</p>
+            <h1 class="product-title">{{ title }}</h1>
+
+            <div class="rating" aria-label="Note 4,8 sur 5">
+              <span class="rating__stars">★★★★★</span>
+              <span class="rating__text">4,8 · 126 avis</span>
+            </div>
+
+            <div class="price">
+              <span class="price__current">{{ formatPrice(price) }}</span>
+              <span class="price__old" v-if="onSale">{{ formatPrice(oldPrice) }}</span>
+              <span class="price__tag" v-if="onSale">-{{ discount }}%</span>
+            </div>
+
+            <p class="sale" v-if="sale">{{ sale }}</p>
+
+            <!-- Description du produit : texte explicatif affiché sur la page d'accueil -->
+            <div class="description">
+              <h2 class="description__title">Description</h2>
+              <p>{{ description }}</p>
+            </div>
+
+            <div class="stock" :class="inStock ? 'stock--in' : 'stock--out'">
+              <span class="stock__dot"></span>
+              <span v-if="inStock">En stock</span>
+              <span v-else>En rupture de stock</span>
+            </div>
+
+            <!-- Couleurs -->
+            <div class="option">
+              <span class="option__label">Couleur</span>
+              <div class="colors">
+                <button
+                  type="button"
+                  v-for="(variant, index) in variants"
+                  :key="variant.id"
+                  @click="updateVariant(index)"
+                  @mouseover="updateVariant(index)"
+                  class="color-circle"
+                  :class="{ 'color-circle--active': selectedVariant === index }"
+                  :style="{ backgroundColor: variant.color }"
+                  :aria-label="'Couleur ' + variant.color"
+                  :title="variant.color"
+                ></button>
+              </div>
+            </div>
+
+            <!-- Pointure -->
+            <div class="option">
+              <span class="option__label">Pointure</span>
+              <div class="sizes">
+                <button
+                  type="button"
+                  v-for="size in sizes"
+                  :key="size"
+                  class="size"
+                  :class="{ 'size--active': selectedSize === size }"
+                  @click="selectSize(size)"
+                >{{ size }}</button>
+              </div>
+            </div>
+
+            <!-- Caractéristiques -->
+            <div class="features">
+              <!-- Bootstrap Collapse : le clic sur le titre déroule / replie la liste avec animation.
+                   data-bs-toggle="collapse" + data-bs-target="#featuresList" suffisent (aucun JS à écrire) -->
+              <h3 class="features__title">
+                <button
+                  type="button"
+                  class="features__toggle"
+                  data-bs-toggle="collapse"
+                  data-bs-target="#featuresList"
+                  aria-expanded="true"
+                  aria-controls="featuresList"
+                >
+                  Caractéristiques
+                  <span class="features__chevron" aria-hidden="true">▾</span>
+                </button>
+              </h3>
+              <div class="collapse show" id="featuresList">
+              <ul class="features__list">
+                <li v-for="detail in details" :key="detail">
+                  <svg class="features__check" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      d="M20 6L9 17l-5-5"
+                      stroke="currentColor"
+                      stroke-width="2.2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                  <span>{{ detail }}</span>
+                </li>
+              </ul>
+              </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="actions">
+              <button class="button button--primary" @click="addToCart" :disabled="!inStock">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    d="M3 4h2l2.4 12.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6L21 8H6"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                Ajouter au panier
+              </button>
+
+              <button class="button button--ghost" @click="removeFromCart" :disabled="!currentInCart">
+                Retirer
+              </button>
+            </div>
+
+            <p class="reassurance">
+              <span>Livraison offerte dès 49 €</span>
+              <span>Retours gratuits sous 30 jours</span>
+            </p>
+          </div>
+        </div>
+      </main>
+
+      <!-- ============================================================
+           VUE : NOUVEAUTÉS (grille de modèles & couleurs)
+           ============================================================ -->
+      <main class="page" v-else-if="currentPage === 'nouveautes'">
+        <div class="page__header">
+          <p class="product-eyebrow">Collection 2026</p>
+          <h1 class="page__title">Nouveautés</h1>
+          <p class="page__subtitle">
+            Découvrez nos derniers modèles et coloris de chaussettes dépareillées.
+          </p>
+        </div>
+
+        <!-- SWIPER : .swiper (conteneur) > .swiper-wrapper (piste) > .swiper-slide (chaque carte).
+             L'initialisation (new Swiper) est faite dans main.js (méthode initSwiper). -->
+        <div class="swiper new-swiper">
+          <div class="swiper-wrapper">
+          <article class="card swiper-slide" v-for="item in newArrivals" :key="item.id">
+            <div class="card__media">
+              <span class="badge badge--sale" v-if="item.oldPrice">Promo</span>
+              <img
+                :src="item.image"
+                :alt="item.name"
+                :style="{ filter: item.filter }"
+              />
+              <!-- Calque de couleur : recolore l'image selon la pastille sélectionnée -->
+              <span
+                class="card__tint"
+                :style="{ backgroundColor: item.selectedColor || item.colors[0] }"
+              ></span>
+            </div>
+            <div class="card__body">
+              <h3 class="card__title">{{ item.name }}</h3>
+              <!-- Pastilles de couleur cliquables : chaque bouton sélectionne un coloris -->
+              <div class="card__colors" role="group" aria-label="Coloris disponibles">
+                <button
+                  type="button"
+                  v-for="color in item.colors"
+                  :key="color"
+                  class="dot"
+                  :class="{ 'dot--active': (item.selectedColor || item.colors[0]) === color }"
+                  :style="{ backgroundColor: color }"
+                  :aria-label="'Choisir le coloris ' + color"
+                  :aria-pressed="(item.selectedColor || item.colors[0]) === color"
+                  @click="selectCardColor(item, color)"
+                ></button>
+              </div>
+              <!-- Choix de la pointure : v-model relie la liste déroulante à item.selectedSize,
+                   v-for crée une option pour chaque pointure du tableau "sizes" (35 → 48) -->
+              <div class="card__size">
+                <label class="option__label" :for="'size-' + item.id">Pointure</label>
+                <select :id="'size-' + item.id" class="select" v-model="item.selectedSize">
+                  <option v-for="size in sizes" :key="size" :value="size">{{ size }}</option>
+                </select>
+              </div>
+              <div class="card__footer">
+                <div class="card__price">
+                  <span class="card__current">{{ formatPrice(item.price) }}</span>
+                  <span class="card__old" v-if="item.oldPrice">
+                    {{ formatPrice(item.oldPrice) }}
+                  </span>
+                </div>
+                <button class="button button--primary button--sm" @click="addFromGrid(item)">
+                  Ajouter
+                </button>
+              </div>
+            </div>
+          </article>
+          </div>
+
+          <!-- Points de pagination et flèches de navigation du carrousel -->
+          <div class="swiper-pagination"></div>
+          <div class="swiper-button-prev"></div>
+          <div class="swiper-button-next"></div>
+        </div>
+      </main>
+
+      <!-- ============================================================
+           VUE : À PROPOS
+           ============================================================ -->
+      <main class="page" v-else-if="currentPage === 'apropos'">
+        <div class="page__header">
+          <p class="product-eyebrow">Notre histoire</p>
+          <h1 class="page__title">À propos</h1>
+          <p class="page__subtitle">
+            VueJS Store, la marque qui met de la couleur dans vos pas.
+          </p>
+        </div>
+
+        <div class="about">
+          <div class="about__content">
+            <p>
+              Née d'une idée simple — porter des chaussettes qui ne se ressemblent pas — notre
+              marque conçoit des paires dépareillées au design unique de chaque côté.
+            </p>
+            <p>
+              Chaque modèle est fabriqué à partir de fibres naturelles et recyclées, dans le respect
+              de nos ateliers partenaires. Humour, qualité et originalité : voilà notre promesse.
+            </p>
+          </div>
+
+          <div class="about__stats">
+            <div class="stat">
+              <span class="stat__value">120+</span>
+              <span class="stat__label">modèles créés</span>
+            </div>
+            <div class="stat">
+              <span class="stat__value">15k</span>
+              <span class="stat__label">clients satisfaits</span>
+            </div>
+            <div class="stat">
+              <span class="stat__value">4,8/5</span>
+              <span class="stat__label">note moyenne</span>
+            </div>
+            <div class="stat">
+              <span class="stat__value">100%</span>
+              <span class="stat__label">fibres naturelles</span>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- ============================================================
+           VUE : CONTACT
+           ============================================================ -->
+      <main class="page" v-else-if="currentPage === 'contact'">
+        <div class="page__header">
+          <p class="product-eyebrow">Écrivez-nous</p>
+          <h1 class="page__title">Contact</h1>
+          <p class="page__subtitle">Une question ? Notre équipe vous répond sous 24 h.</p>
+        </div>
+
+        <div class="contact">
+          <form class="form" @submit.prevent="sendMessage" v-if="!contactSent">
+            <div class="form__field">
+              <label for="name">Nom</label>
+              <input id="name" class="input" type="text" v-model="contact.name" placeholder="Votre nom" required />
+            </div>
+            <div class="form__field">
+              <label for="email">Email</label>
+              <input id="email" class="input" type="email" v-model="contact.email" placeholder="vous@email.com" required />
+            </div>
+            <div class="form__field">
+              <label for="message">Message</label>
+              <textarea id="message" class="textarea" v-model="contact.message" placeholder="Votre message..." required></textarea>
+            </div>
+            <button class="button button--primary" type="submit">Envoyer le message</button>
+          </form>
+
+          <div class="form__success" v-else>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M20 6L9 17l-5-5"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <h2>Message envoyé !</h2>
+            <p>Merci {{ lastContactName }}, nous revenons vers vous très vite.</p>
+            <button class="button button--ghost" @click="resetContact">Nouveau message</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- ============================================================
+           VUE : PANIER
+           ============================================================ -->
+      <main class="page" v-else-if="currentPage === 'panier'">
+        <div class="page__header">
+          <p class="product-eyebrow">Votre sélection</p>
+          <h1 class="page__title">Panier</h1>
+          <p class="page__subtitle" v-if="cartCount">
+            {{ cartCount }} article(s) dans votre panier.
+          </p>
+        </div>
+
+        <div class="cart-layout" v-if="!cartIsEmpty">
+          <!-- Lignes du panier -->
+          <div class="cart-lines">
+            <article
+              class="cart-line"
+              v-for="(line, index) in cart"
+              :key="line.id + '-' + line.size + '-' + line.color"
+            >
+              <div class="cart-line__media">
+                <img :src="line.image" :alt="line.name" />
+              </div>
+
+              <div class="cart-line__info">
+                <h3 class="cart-line__title">{{ line.name }}</h3>
+                <div class="cart-line__meta">
+                  <span class="cart-line__color">
+                    <span class="dot" :style="{ backgroundColor: line.color }"></span>
+                  </span>
+                  <span>Pointure : {{ line.size || 'Unique' }}</span>
+                </div>
+
+                <div class="cart-line__qty">
+                  <button
+                    type="button"
+                    class="qty-btn"
+                    @click="decreaseQty(index)"
+                    aria-label="Diminuer la quantité"
+                  >−</button>
+                  <span class="qty-value">{{ line.quantity }}</span>
+                  <button
+                    type="button"
+                    class="qty-btn"
+                    @click="increaseQty(index)"
+                    aria-label="Augmenter la quantité"
+                  >+</button>
+                </div>
+              </div>
+
+              <div class="cart-line__right">
+                <span class="cart-line__price">
+                  {{ formatPrice(line.price * line.quantity) }}
+                </span>
+                <button
+                  type="button"
+                  class="cart-line__remove"
+                  @click="removeLine(index)"
+                >Retirer</button>
+              </div>
+            </article>
+          </div>
+
+          <!-- Récapitulatif -->
+          <aside class="summary">
+            <h2 class="summary__title">Récapitulatif</h2>
+
+            <div class="summary__row">
+              <span>Sous-total</span>
+              <span>{{ formatPrice(cartSubtotal) }}</span>
+            </div>
+            <!-- Ligne de remise : visible seulement si une remise est appliquée (sous-total > 50 €) -->
+            <div class="summary__row" v-if="discountAmount > 0">
+              <span>Remise -{{ discountRate * 100 }}%</span>
+              <span class="summary__free">-{{ formatPrice(discountAmount) }}</span>
+            </div>
+            <div class="summary__row">
+              <span>Livraison</span>
+              <span v-if="shipping === 0" class="summary__free">Offerte</span>
+              <span v-else>{{ formatPrice(shipping) }}</span>
+            </div>
+
+            <div class="summary__total">
+              <span>Total</span>
+              <span>{{ formatPrice(cartTotal) }}</span>
+            </div>
+
+            <!-- Ouvre le formulaire d'informations client avant de valider la commande -->
+            <button class="button button--primary summary__cta" @click="openCheckout">
+              Passer commande
+            </button>
+            <button class="button button--ghost summary__continue" @click="goTo('boutique')">
+              Continuer mes achats
+            </button>
+          </aside>
+        </div>
+
+        <!-- Panier vide -->
+        <div class="cart-empty" v-else>
+          <svg class="cart-empty__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M3 4h2l2.4 12.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6L21 8H6"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle cx="10" cy="20.5" r="1.4" fill="currentColor" />
+            <circle cx="17.5" cy="20.5" r="1.4" fill="currentColor" />
+          </svg>
+          <h2>Votre panier est vide</h2>
+          <p>Découvrez nos modèles et ajoutez vos chaussettes préférées.</p>
+          <button class="button button--primary" @click="goTo('nouveautes')">
+            Voir les nouveautés
+          </button>
+        </div>
+      </main>
+
+      <!-- ============ FOOTER ============ -->
+      <footer class="footer">
+        <div class="footer__inner">
+          <span class="footer__brand">VueJSStore</span>
+          <p class="footer__text">
+            © {{ new Date().getFullYear() }} VueJS Store. Tous droits réservés.
+          </p>
+          <nav class="footer__links">
+            <a href="#" @click.prevent="goTo('apropos')">À propos</a>
+            <a href="#" @click.prevent="goTo('contact')">Contact</a>
+            <a :href="url">Vue.js</a>
+          </nav>
+        </div>
+      </footer>
+
+      <!-- ============================================================
+           MODAL : FORMULAIRE DE COMMANDE
+           S'affiche quand checkoutOpen === true (bouton "Passer commande").
+           L'utilisateur saisit ses informations avant de confirmer.
+           ============================================================ -->
+      <transition name="modal">
+        <div class="modal" v-if="checkoutOpen">
+          <!-- Fond sombre : un clic dessus ferme la fenêtre -->
+          <div class="modal__backdrop" @click="closeCheckout"></div>
+
+          <div
+            class="modal__panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="checkout-title"
+          >
+            <header class="modal__header">
+              <h2 id="checkout-title">Finaliser la commande</h2>
+              <!-- Le bouton croix ferme la fenêtre sans commander -->
+              <button
+                class="modal__close"
+                type="button"
+                @click="closeCheckout"
+                aria-label="Fermer"
+              >×</button>
+            </header>
+
+            <!-- @submit.prevent empêche le rechargement de la page
+                 et déclenche confirmOrder() à l'envoi du formulaire -->
+            <form class="checkout-form" @submit.prevent="confirmOrder">
+              <!-- v-model relie chaque champ à une propriété de "order" -->
+              <div class="form__row">
+                <div class="form__field">
+                  <label for="order-firstName">Prénom</label>
+                  <input
+                    id="order-firstName"
+                    class="input"
+                    type="text"
+                    v-model="order.firstName"
+                    placeholder="Votre prénom"
+                    required
+                  />
+                </div>
+                <div class="form__field">
+                  <label for="order-lastName">Nom</label>
+                  <input
+                    id="order-lastName"
+                    class="input"
+                    type="text"
+                    v-model="order.lastName"
+                    placeholder="Votre nom"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="form__row">
+                <div class="form__field">
+                  <label for="order-email">Email</label>
+                  <input
+                    id="order-email"
+                    class="input"
+                    type="email"
+                    v-model="order.email"
+                    placeholder="vous@email.com"
+                    required
+                  />
+                </div>
+                <div class="form__field">
+                  <label for="order-phone">Téléphone</label>
+                  <input
+                    id="order-phone"
+                    class="input"
+                    type="tel"
+                    v-model="order.phone"
+                    placeholder="06 12 34 56 78"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="form__field">
+                <label for="order-address">Adresse</label>
+                <input
+                  id="order-address"
+                  class="input"
+                  type="text"
+                  v-model="order.address"
+                  placeholder="Numéro et rue"
+                  required
+                />
+              </div>
+
+              <div class="form__row">
+                <div class="form__field">
+                  <label for="order-postalCode">Code postal</label>
+                  <input
+                    id="order-postalCode"
+                    class="input"
+                    type="text"
+                    v-model="order.postalCode"
+                    placeholder="75000"
+                    required
+                  />
+                </div>
+                <div class="form__field">
+                  <label for="order-city">Ville</label>
+                  <input
+                    id="order-city"
+                    class="input"
+                    type="text"
+                    v-model="order.city"
+                    placeholder="Votre ville"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="form__field">
+                <label for="order-payment">Mode de paiement</label>
+                <select id="order-payment" class="input" v-model="order.payment">
+                  <option value="card">Carte bancaire</option>
+                  <option value="paypal">PayPal</option>
+                  <option value="transfer">Virement bancaire</option>
+                </select>
+              </div>
+
+              <!-- Récapitulatif du panier avant validation -->
+              <div class="checkout-summary">
+                <div class="summary__row">
+                  <span>Sous-total</span>
+                  <span>{{ formatPrice(cartSubtotal) }}</span>
+                </div>
+                <div class="summary__row" v-if="discountAmount > 0">
+                  <span>Remise -{{ discountRate * 100 }}%</span>
+                  <span class="summary__free">-{{ formatPrice(discountAmount) }}</span>
+                </div>
+                <div class="summary__row">
+                  <span>Livraison</span>
+                  <span v-if="shipping === 0" class="summary__free">Offerte</span>
+                  <span v-else>{{ formatPrice(shipping) }}</span>
+                </div>
+                <div class="summary__total">
+                  <span>Total</span>
+                  <span>{{ formatPrice(cartTotal) }}</span>
+                </div>
+              </div>
+
+              <div class="checkout-actions">
+                <button type="button" class="button button--ghost" @click="closeCheckout">
+                  Annuler
+                </button>
+                <button type="submit" class="button button--primary">
+                  Confirmer la commande
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </transition>
+
+      <!-- ============================================================
+           MODAL : CONFIRMATION DE COMMANDE (reçu)
+           S'affiche quand receipt n'est pas null (rempli par confirmOrder()).
+           Elle montre : les articles commandés, les informations de l'utilisateur
+           et le montant total.
+           ============================================================ -->
+      <transition name="modal">
+        <div class="modal" v-if="receipt">
+          <div class="modal__backdrop" @click="closeReceipt"></div>
+
+          <div
+            class="modal__panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="receipt-title"
+          >
+            <header class="modal__header">
+              <h2 id="receipt-title">Commande confirmée ✓</h2>
+              <button class="modal__close" type="button" @click="closeReceipt" aria-label="Fermer">×</button>
+            </header>
+
+            <p class="receipt__number">Commande n° {{ receipt.number }} · {{ receipt.date }}</p>
+
+            <!-- Informations de l'utilisateur -->
+            <section class="receipt__section">
+              <h3 class="receipt__title">Informations du client</h3>
+              <ul class="receipt__info">
+                <li><strong>Nom :</strong> {{ receipt.customer.firstName }} {{ receipt.customer.lastName }}</li>
+                <li><strong>Email :</strong> {{ receipt.customer.email }}</li>
+                <li><strong>Téléphone :</strong> {{ receipt.customer.phone }}</li>
+                <li>
+                  <strong>Adresse :</strong>
+                  {{ receipt.customer.address }}, {{ receipt.customer.postalCode }} {{ receipt.customer.city }}
+                </li>
+                <li><strong>Paiement :</strong> {{ receipt.customer.paymentLabel }}</li>
+              </ul>
+            </section>
+
+            <!-- Articles de la commande : v-for répète une ligne par article -->
+            <section class="receipt__section">
+              <h3 class="receipt__title">Articles commandés</h3>
+              <ul class="receipt__items">
+                <li
+                  class="receipt__item"
+                  v-for="item in receipt.items"
+                  :key="item.id + '-' + item.size + '-' + item.color"
+                >
+                  <span class="dot" :style="{ backgroundColor: item.color }"></span>
+                  <span class="receipt__name">
+                    {{ item.name }}
+                    <small>Pointure : {{ item.size || 'Unique' }} · Qté : {{ item.quantity }}</small>
+                  </span>
+                  <span class="receipt__price">{{ formatPrice(item.price * item.quantity) }}</span>
+                </li>
+              </ul>
+            </section>
+
+            <!-- Montants -->
+            <div class="checkout-summary">
+              <div class="summary__row">
+                <span>Sous-total</span>
+                <span>{{ formatPrice(receipt.subtotal) }}</span>
+              </div>
+              <div class="summary__row" v-if="receipt.discountAmount > 0">
+                <span>Remise -{{ receipt.discountRate * 100 }}%</span>
+                <span class="summary__free">-{{ formatPrice(receipt.discountAmount) }}</span>
+              </div>
+              <div class="summary__row">
+                <span>Livraison</span>
+                <span v-if="receipt.shipping === 0" class="summary__free">Offerte</span>
+                <span v-else>{{ formatPrice(receipt.shipping) }}</span>
+              </div>
+              <div class="summary__total">
+                <span>Montant total</span>
+                <span>{{ formatPrice(receipt.total) }}</span>
+              </div>
+            </div>
+
+            <div class="checkout-actions">
+              <button type="button" class="button button--primary" @click="closeReceipt">Fermer</button>
+            </div>
+          </div>
+        </div>
+      </transition>
+
+      <!-- Toast -->
+      <transition name="toast">
+        <div class="toast" v-if="toast">{{ toast }}</div>
+      </transition>
+    </div>
+
+    <!-- Import Swiper (JS) et Bootstrap (JS) : avant main.js, car main.js utilise "Swiper" -->
+    <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Import Js -->
+    <script src="js/main.js"></script>
+  </body>
+</html>
